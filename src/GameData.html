@@ -1,0 +1,261 @@
+<script>
+  const CHAPTER_ORDER = [
+    'organelle_command',
+    'reactant_factory',
+    'mitochondria_power',
+    'glucose_journey'
+  ];
+
+  const TOTAL_POSSIBLE_SCORE = CHAPTER_ORDER.length * 10;
+
+  const CHAPTER_LABELS = {
+    organelle_command: 'Organelle Command',
+    reactant_factory: 'Reactant Factory',
+    mitochondria_power: 'Mitochondria Power Plant',
+    glucose_journey: 'Glucose Journey'
+  };
+
+  const BIO_PROCESSES = {
+    photosynthesis: {
+      id: 'photosynthesis',
+      name: 'Photosynthesis',
+      organelle: 'chloroplast',
+      organelleLabel: 'Chloroplast',
+      inputs: ['carbon_dioxide', 'water', 'sunlight'],
+      outputs: ['glucose', 'oxygen'],
+      wordEquation: 'carbon dioxide + water + sunlight → glucose + oxygen',
+      formulaEquation: 'CO₂ + H₂O + sunlight → C₆H₁₂O₆ + O₂',
+      shortPurpose: 'Makes glucose and oxygen using sunlight.',
+      feedback: 'Photosynthesis uses carbon dioxide, water, and sunlight in chloroplasts to make glucose and oxygen.'
+    },
+    cellular_respiration: {
+      id: 'cellular_respiration',
+      name: 'Aerobic Cellular Respiration',
+      organelle: 'mitochondria',
+      organelleLabel: 'Mitochondria',
+      inputs: ['glucose', 'oxygen'],
+      outputs: ['carbon_dioxide', 'water', 'atp'],
+      wordEquation: 'glucose + oxygen → carbon dioxide + water + ATP',
+      formulaEquation: 'C₆H₁₂O₆ + O₂ → CO₂ + H₂O + ATP',
+      shortPurpose: 'Transfers energy from glucose into ATP.',
+      feedback: 'Aerobic cellular respiration uses glucose and oxygen in mitochondria to make ATP, carbon dioxide, and water.'
+    }
+  };
+
+  const BIO_CARDS = {
+    carbon_dioxide: { id: 'carbon_dioxide', label: 'Carbon dioxide', formula: 'CO₂', type: 'matter', cardKind: 'molecule' },
+    water: { id: 'water', label: 'Water', formula: 'H₂O', type: 'matter', cardKind: 'molecule' },
+    glucose: { id: 'glucose', label: 'Glucose', formula: 'C₆H₁₂O₆', type: 'matter', cardKind: 'molecule', extraLabel: 'Carbohydrate' },
+    oxygen: { id: 'oxygen', label: 'Oxygen', formula: 'O₂', type: 'matter', cardKind: 'molecule' },
+    sunlight: { id: 'sunlight', label: 'Sunlight', formula: 'Energy input', type: 'energy', cardKind: 'energy_input' },
+    atp: { id: 'atp', label: 'ATP', formula: 'ATP', type: 'energy_carrier', cardKind: 'energy_molecule', extraLabel: 'Usable energy molecule' },
+    chloroplast: { id: 'chloroplast', label: 'Chloroplast', formula: 'Organelle', type: 'organelle', cardKind: 'organelle' },
+    mitochondria: { id: 'mitochondria', label: 'Mitochondria', formula: 'Organelle', type: 'organelle', cardKind: 'organelle' }
+  };
+
+  const ORGANELLE_COMMAND_BANK = [
+    { id: 'oc_001', prompt: 'Photosynthesis happens here.', correctCategory: 'chloroplast', feedbackCorrect: 'Correct. Photosynthesis happens in chloroplasts.', feedbackIncorrect: 'Photosynthesis happens in chloroplasts, not mitochondria.' },
+    { id: 'oc_002', prompt: 'Aerobic cellular respiration happens here.', correctCategory: 'mitochondria', feedbackCorrect: 'Correct. Aerobic cellular respiration happens in mitochondria.', feedbackIncorrect: 'Aerobic cellular respiration happens in mitochondria.' },
+    { id: 'oc_003', prompt: 'Makes glucose using sunlight.', correctCategory: 'chloroplast', feedbackCorrect: 'Correct. Chloroplasts use sunlight during photosynthesis to help make glucose.', feedbackIncorrect: 'Glucose is made during photosynthesis in chloroplasts.' },
+    { id: 'oc_004', prompt: 'Uses glucose and oxygen to help make ATP.', correctCategory: 'mitochondria', feedbackCorrect: 'Correct. Mitochondria use glucose and oxygen during aerobic cellular respiration.', feedbackIncorrect: 'This describes mitochondria. Mitochondria use glucose and oxygen to make ATP.' },
+    { id: 'oc_005', prompt: 'Found in plant cells because plants need to make glucose.', correctCategory: 'chloroplast', feedbackCorrect: 'Correct. Plant cells use chloroplasts for photosynthesis.', feedbackIncorrect: 'Chloroplasts are found in plant cells and help plants make glucose.' },
+    { id: 'oc_006', prompt: 'Found in both plant and animal cells because both need ATP.', correctCategory: 'mitochondria', feedbackCorrect: 'Correct. Plants and animals both use mitochondria for cellular respiration.', feedbackIncorrect: 'Plants and animals both need ATP, so both use mitochondria.' },
+    { id: 'oc_008', prompt: 'Contains chlorophyll, the green pigment.', correctCategory: 'chloroplast', feedbackCorrect: 'Correct. Chlorophyll is found in chloroplasts.', feedbackIncorrect: 'Chlorophyll is found in chloroplasts.' },
+    { id: 'oc_009', prompt: 'A typical animal cell uses this to make ATP.', correctCategory: 'mitochondria', feedbackCorrect: 'Correct. Animal cells use mitochondria for aerobic cellular respiration.', feedbackIncorrect: 'Animal cells use mitochondria to help make ATP.' },
+    { id: 'oc_010', prompt: 'The organelle that captures sunlight energy for making glucose.', correctCategory: 'chloroplast', feedbackCorrect: 'Correct. Chloroplasts capture sunlight energy for photosynthesis.', feedbackIncorrect: 'That clue points to chloroplasts, which help the plant make glucose.' },
+    { id: 'oc_011', prompt: 'Breaks down glucose with oxygen to help provide ATP for cell work.', correctCategory: 'mitochondria', feedbackCorrect: 'Correct. Mitochondria use glucose and oxygen during aerobic cellular respiration.', feedbackIncorrect: 'That clue matches mitochondria, where aerobic cellular respiration happens.' },
+    { id: 'oc_012', prompt: 'A rabbit cell uses this organelle to make ATP.', correctCategory: 'mitochondria', feedbackCorrect: 'Correct. Rabbit cells use mitochondria for cellular respiration.', feedbackIncorrect: 'Animals do not have chloroplasts. Rabbit cells use mitochondria for cellular respiration.' }
+  ];
+
+  const REACTANT_FACTORY_ROUNDS = [
+    { id: 'rf_photo_001', type: 'build', title: 'Leaf Lab Build 1', prompt: 'This leaf cell is making sugar from sunlight. Build photosynthesis in the correct organelle.', process: 'photosynthesis', sceneEmoji: '🌿', sceneTitle: 'Leaf cell at work', sceneCaption: 'Think plant leaf, sunlight, and sugar-making.' },
+    { id: 'rf_photo_002', type: 'build', title: 'Leaf Lab Build 2', prompt: 'The plant is using carbon dioxide, water, and light. Set up the reaction that makes glucose and oxygen.', process: 'photosynthesis', sceneEmoji: '☀️', sceneTitle: 'Sunlight hitting a leaf', sceneCaption: 'This picture clue points to photosynthesis in chloroplasts.' },
+    { id: 'rf_photo_003', type: 'build', title: 'Leaf Lab Build 3', prompt: 'Use the correct inputs, organelle, and outputs for photosynthesis.', process: 'photosynthesis', sceneEmoji: '🍃', sceneTitle: 'Green chloroplast clue', sceneCaption: 'Green plant structures help make glucose and oxygen.' },
+    { id: 'rf_resp_001', type: 'build', title: 'Power Plant Build 1', prompt: 'A cell needs usable energy right now. Build aerobic cellular respiration in the correct organelle.', process: 'cellular_respiration', sceneEmoji: '⚡', sceneTitle: 'Cell needs ATP', sceneCaption: 'Think mitochondria turning glucose and oxygen into ATP.' },
+    { id: 'rf_resp_002', type: 'build', title: 'Power Plant Build 2', prompt: 'Set up the reaction that helps the cell make ATP.', process: 'cellular_respiration', sceneEmoji: '🔋', sceneTitle: 'Mitochondria power clue', sceneCaption: 'The ATP clue points to aerobic cellular respiration.' },
+    { id: 'rf_link_001', type: 'connection', title: 'Connection Link 1', prompt: 'Which products of photosynthesis become inputs for aerobic cellular respiration?', correctCards: ['glucose', 'oxygen'], feedback: 'Glucose and oxygen made during photosynthesis can be used in aerobic cellular respiration.', sceneEmoji: '🔄', sceneTitle: 'Process connection', sceneCaption: 'Match the products from photosynthesis to the inputs of respiration.' },
+    { id: 'rf_link_002', type: 'connection', title: 'Connection Link 2', prompt: 'Which products of aerobic cellular respiration can be used again in photosynthesis?', correctCards: ['carbon_dioxide', 'water'], feedback: 'Carbon dioxide and water released by cellular respiration can be used again in photosynthesis.', sceneEmoji: '♻️', sceneTitle: 'Cycle connection', sceneCaption: 'Think about what can cycle back into photosynthesis.' }
+  ];
+
+  const MITOCHONDRIA_POWER_BANK = [
+    {
+      id: 'mp_001',
+      activity: 'Muscle movement',
+      emergency: 'A muscle cell needs a fast ATP refill before it can contract.',
+      sceneEmoji: '💪',
+      supplyChoices: [
+        { id: 'glucose_oxygen', label: 'Glucose + oxygen', cards: ['glucose', 'oxygen'] },
+        { id: 'sunlight_water', label: 'Sunlight + water', cards: ['sunlight', 'water'] },
+        { id: 'oxygen_only', label: 'Oxygen only', cards: ['oxygen'] }
+      ],
+      resultChoices: [
+        { id: 'atp_bundle', label: 'ATP, carbon dioxide, and water are produced.' },
+        { id: 'glucose_bundle', label: 'Glucose and oxygen are produced.' },
+        { id: 'sunlight_bundle', label: 'Sunlight is released as a product.' }
+      ],
+      correctSupply: 'glucose_oxygen',
+      correctResult: 'atp_bundle',
+      feedback: 'Mitochondria use glucose and oxygen during aerobic cellular respiration to make ATP, carbon dioxide, and water.'
+    },
+    {
+      id: 'mp_002',
+      activity: 'Active transport',
+      emergency: 'A cell membrane pump needs more ATP to move materials across the membrane.',
+      sceneEmoji: '🚪',
+      supplyChoices: [
+        { id: 'glucose_oxygen', label: 'Glucose + oxygen', cards: ['glucose', 'oxygen'] },
+        { id: 'co2_water', label: 'Carbon dioxide + water', cards: ['carbon_dioxide', 'water'] },
+        { id: 'chloroplast_only', label: 'Chloroplast only', cards: ['chloroplast'] }
+      ],
+      resultChoices: [
+        { id: 'atp_bundle', label: 'ATP is supplied for active transport.' },
+        { id: 'glucose_bundle', label: 'The cell makes glucose for the pump.' },
+        { id: 'chlorophyll_bundle', label: 'Chlorophyll is produced for membrane transport.' }
+      ],
+      correctSupply: 'glucose_oxygen',
+      correctResult: 'atp_bundle',
+      feedback: 'Active transport uses ATP. Mitochondria help make ATP through aerobic cellular respiration.'
+    },
+    {
+      id: 'mp_003',
+      activity: 'Growth and repair',
+      emergency: 'A damaged cell needs usable energy for repair work.',
+      sceneEmoji: '🩹',
+      supplyChoices: [
+        { id: 'glucose_oxygen', label: 'Glucose + oxygen', cards: ['glucose', 'oxygen'] },
+        { id: 'water_only', label: 'Water only', cards: ['water'] },
+        { id: 'sunlight_glucose', label: 'Sunlight + glucose', cards: ['sunlight', 'glucose'] }
+      ],
+      resultChoices: [
+        { id: 'atp_bundle', label: 'ATP powers the repair work.' },
+        { id: 'oxygen_bundle', label: 'Only oxygen is produced.' },
+        { id: 'leaf_bundle', label: 'A leaf structure is built instead.' }
+      ],
+      correctSupply: 'glucose_oxygen',
+      correctResult: 'atp_bundle',
+      feedback: 'Mitochondria help transfer energy from glucose into ATP.'
+    },
+    {
+      id: 'mp_004',
+      activity: 'Cell division',
+      emergency: 'A cell preparing to divide needs a steady ATP supply.',
+      sceneEmoji: '🧬',
+      supplyChoices: [
+        { id: 'glucose_oxygen', label: 'Glucose + oxygen', cards: ['glucose', 'oxygen'] },
+        { id: 'atp_only', label: 'ATP only', cards: ['atp'] },
+        { id: 'glucose_water', label: 'Glucose + water', cards: ['glucose', 'water'] }
+      ],
+      resultChoices: [
+        { id: 'atp_bundle', label: 'ATP is made, and carbon dioxide and water are released.' },
+        { id: 'glucose_bundle', label: 'Glucose is made during the division step.' },
+        { id: 'sunlight_bundle', label: 'Sunlight becomes the main product.' }
+      ],
+      correctSupply: 'glucose_oxygen',
+      correctResult: 'atp_bundle',
+      feedback: 'Glucose stores chemical energy, and mitochondria use glucose and oxygen to help make ATP.'
+    },
+    {
+      id: 'mp_005',
+      activity: 'Maintaining homeostasis',
+      emergency: 'The cell needs reliable ATP to keep internal conditions stable.',
+      sceneEmoji: '⚖️',
+      supplyChoices: [
+        { id: 'glucose_oxygen', label: 'Glucose + oxygen', cards: ['glucose', 'oxygen'] },
+        { id: 'oxygen_sunlight', label: 'Oxygen + sunlight', cards: ['oxygen', 'sunlight'] },
+        { id: 'co2_glucose', label: 'Carbon dioxide + glucose', cards: ['carbon_dioxide', 'glucose'] }
+      ],
+      resultChoices: [
+        { id: 'atp_bundle', label: 'ATP keeps cell work running, while carbon dioxide and water are produced.' },
+        { id: 'chloroplast_bundle', label: 'The cell grows chloroplasts to fix the problem.' },
+        { id: 'glucose_bundle', label: 'The mitochondria mainly make glucose.' }
+      ],
+      correctSupply: 'glucose_oxygen',
+      correctResult: 'atp_bundle',
+      feedback: 'Aerobic cellular respiration needs glucose and oxygen. Without one of them, ATP production drops.'
+    }
+  ];
+
+  const GLUCOSE_JOURNEY_PANELS = [
+    {
+      id: 'gj_001',
+      title: 'Leaf Launch',
+      story: 'A fresh glucose molecule is built inside a leaf cell and is ready to begin its journey.',
+      question: 'Choose the best next story card.',
+      type: 'story_single',
+      points: 2,
+      sceneEmoji: '🍃',
+      options: [
+        'Photosynthesis made the glucose in a chloroplast.',
+        'Mitochondria built the glucose during respiration.',
+        'The nucleus released glucose directly as ATP.'
+      ],
+      correctAnswers: ['Photosynthesis made the glucose in a chloroplast.'],
+      feedback: 'Correct. Photosynthesis makes glucose in chloroplasts.'
+    },
+    {
+      id: 'gj_002',
+      title: 'Identity Checkpoint',
+      story: 'The glucose molecule stops at a checkpoint and must prove what it is.',
+      question: 'Pack the correct glucose identity badges.',
+      type: 'story_multi',
+      points: 2,
+      sceneEmoji: '🧳',
+      options: ['A carbohydrate', 'Matter', 'A molecule that stores chemical energy', 'Only energy and not matter'],
+      correctAnswers: ['A carbohydrate', 'Matter', 'A molecule that stores chemical energy'],
+      feedback: 'Glucose is a carbohydrate. It is matter, and its bonds store chemical energy.'
+    },
+    {
+      id: 'gj_003',
+      title: 'Choose the Route',
+      story: 'Now glucose needs a destination. More than one path is possible.',
+      question: 'Choose every route glucose can correctly take next.',
+      type: 'story_multi',
+      points: 2,
+      sceneEmoji: '🗺️',
+      options: [
+        'The plant can use it in cellular respiration.',
+        'The plant can store it or use it for growth.',
+        'An animal can eat the plant and get the glucose or carbohydrate.',
+        'It can only leave the plant as ATP.'
+      ],
+      correctAnswers: [
+        'The plant can use it in cellular respiration.',
+        'The plant can store it or use it for growth.',
+        'An animal can eat the plant and get the glucose or carbohydrate.'
+      ],
+      feedback: 'Glucose can follow more than one correct path. A plant can use it, store it, build with it, or it can move to an animal through food.'
+    },
+    {
+      id: 'gj_004',
+      title: 'Power Station Arrival',
+      story: 'Glucose arrives at a cell that needs ATP right away.',
+      question: 'Choose the scene that correctly powers the cell.',
+      type: 'story_single',
+      points: 2,
+      sceneEmoji: '🏭',
+      options: [
+        'Mitochondria use glucose and oxygen to help make ATP.',
+        'Chloroplasts use ATP to make more sunlight.',
+        'The cell membrane turns glucose into chlorophyll.'
+      ],
+      correctAnswers: ['Mitochondria use glucose and oxygen to help make ATP.'],
+      feedback: 'Correct. Aerobic cellular respiration uses glucose and oxygen in mitochondria to make ATP, carbon dioxide, and water.'
+    },
+    {
+      id: 'gj_005',
+      title: 'Cycle Complete',
+      story: 'The journey ends by connecting both major cell-energy processes.',
+      question: 'Pick the best ending statement for the comic.',
+      type: 'story_single',
+      points: 2,
+      sceneEmoji: '🔁',
+      options: [
+        'The products of one process can become inputs for the other.',
+        'Photosynthesis and respiration are unrelated.',
+        'Only animals use these molecules.'
+      ],
+      correctAnswers: ['The products of one process can become inputs for the other.'],
+      feedback: 'Correct. Photosynthesis and cellular respiration are connected because the products of one process can become inputs for the other.'
+    }
+  ];
+</script>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= appTitle ?></title>
+    <?!= include_('Styles'); ?>
+  </head>
+  <body>
+    <div class="app-shell">
+      <div class="app-background"></div>
+      <main class="app-frame">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Biology Station Quest</p>
+            <h1 id="app-title"><?= appTitle ?></h1>
+          </div>
+          <div class="topbar-status">
+            <span id="save-pill" class="status-pill">Ready</span>
+          </div>
+        </header>
+        <section id="app"></section>
+      </main>
+    </div>
+    <?!= include_('GameData'); ?>
+    <?!= include_('Client'); ?>
+  </body>
+</html>
