@@ -15,7 +15,7 @@ The instructional goal is for students to understand:
 This is designed as a classroom station game with:
 
 - iPad-friendly controls
-- immediate feedback
+- lightweight in-round feedback
 - chapter-based progression
 - Google Sheets-backed progress saving
 - replay support where only higher scores replace saved scores
@@ -34,7 +34,16 @@ There used to be a fifth chapter, `Misconception Challenge`, but it was removed 
 Progression rule:
 
 - a student needs `5/10` or better on a chapter to unlock the next one
-- there is also a temporary `Teacher Skip` button for testing that bypasses this requirement
+- the earlier temporary `Teacher Skip` buttons were removed for rollout security
+
+Latest teacher playtest feedback:
+
+- the app still feels too much like a quiz
+- the next major design goal is to make the experience feel more like a real game
+- a dedicated redesign handoff file now exists at `src/GAME_REDESIGN_LLM_BRIEF.md`
+- future LLM review should use that file before proposing UI/gameplay directions
+- on 2026-05-11, a first frontend-only gamified refactor was implemented around a `Cell Rescue Mission` framing
+- that refactor preserves the four chapter IDs, Sheets scoring contract, 40-point total, and `5/10` unlock rule
 
 ## Why There Is a `src/` Folder
 
@@ -64,11 +73,11 @@ Main responsibilities:
 - serves the app with `doGet()`
 - includes HTML partials with `include_()`
 - creates and verifies required Google Sheet tabs/headers
-- creates/loads student progress rows
-- saves chapter attempts
+- creates/loads student progress rows using the signed-in Google account as the durable key
+- validates and server-grades chapter attempts
 - recalculates best/latest totals and unlock state
 - appends attempt history rows to `AttemptLog`
-- handles quest reset
+- rejects student-facing quest reset requests
 
 Important functions:
 
@@ -91,6 +100,8 @@ Backend data model:
 Important note:
 
 - Chapter 5 was removed from gameplay, but some legacy sheet columns for `misconception_*` still remain in the row schema for compatibility. They are now forced to `0`.
+- As of the security refactor, the backend owns canonical scoring data in `SERVER_GRADEBOOK`; do not move answer keys back into downloaded client files.
+- The script property `CELL_ENERGY_QUEST_SPREADSHEET_ID` is required. The app intentionally fails closed instead of silently creating a new spreadsheet.
 
 ### `src/Index.html`
 
@@ -145,6 +156,11 @@ It contains:
 
 This file is important because biology/game content is intentionally centralized here instead of being scattered through UI rendering logic.
 
+Security note:
+
+- `GameData.html` intentionally contains prompts, options, cards, and scenario content, but not canonical answer keys such as `correctCategory`, `correctCards`, `correctSupply`, `correctResult`, or `correctAnswers`.
+- If a future design needs richer feedback, add a server-owned evaluator or feedback endpoint instead of placing scoring keys back into this file.
+
 If future edits involve:
 
 - changing chapter content
@@ -164,9 +180,8 @@ Main responsibilities:
 - start/resume students
 - render all screens
 - track session state
-- calculate and submit chapter results
+- collect student choices and submit them for server grading
 - manage chapter retries, feedback, and replay flow
-- handle the temporary teacher skip
 
 Major sections:
 
@@ -209,9 +224,9 @@ It links this repo to the Apps Script project and points `clasp` at `src` as the
 3. `Client.html` runs `initApp()`.
 4. `initApp()` calls `getAppBootstrapData()`.
 5. App renders launch screen.
-6. Student enters first/last name.
+6. Student enters first/last name for display.
 7. Frontend calls `getOrCreateStudentProgress()`.
-8. Existing progress is loaded or a new row is created.
+8. Backend uses `Session.getActiveUser().getEmail()` as the actual student key and loads/creates that student's row.
 9. Student goes to mission briefing or continue screen.
 
 ### Chapter Completion Flow
@@ -219,16 +234,17 @@ It links this repo to the Apps Script project and points `clasp` at `src` as the
 1. Student finishes a chapter in the client.
 2. `finishChapter()` builds a save payload.
 3. `saveChapterResult()` calls backend `saveChapterAttempt()`.
-4. Backend clamps and derives non-skip scores from raw score/raw possible before saving.
-5. Backend updates best/latest scores, attempts, unlocked chapters, totals, percent, and completion status.
-6. Backend appends an `AttemptLog` row.
-7. Updated progress is returned to the client.
-8. Client renders chapter result or final score flow.
+4. Backend validates chapter ID, prompt IDs, response count, and allowed answer values.
+5. Backend recomputes raw score, raw possible, `score`, and pass/fail from `SERVER_GRADEBOOK`.
+6. Backend updates best/latest scores, attempts, unlocked chapters, totals, percent, and completion status.
+7. Backend appends an `AttemptLog` row.
+8. Updated progress is returned to the client.
+9. Client renders chapter result or final score flow.
 
 Client-side save note:
 
 - `appState.ui.saveInProgress` prevents duplicate saves from rapid double taps while `google.script.run` is still pending.
-- This is a classroom reliability guard, not a full security model.
+- This is a classroom reliability guard; score trust now comes from server-side grading, not from browser state.
 
 ## Chapter-by-Chapter Notes
 
@@ -251,9 +267,8 @@ Current version:
 - still the most conceptually strict chapter
 - reaction-building chapter with slots/cards
 - has scene hint cards
-- students get feedback after trying to run the reaction
-- if they fail once, they get feedback and can retry
-- if they fail twice, the app reveals the correct answer, gives no points for that round, and moves on
+- students get generic progress feedback after trying to run the reaction
+- canonical per-round answer reveal was removed when answer keys moved server-side
 
 Reason for change:
 
@@ -273,16 +288,18 @@ Original version:
 
 Current version:
 
-- scenario/mission framing
-- “ATP emergency” style round setup
+- `ATP Rescue Grid` framing
+- visible ATP reserve meter
+- cell task/status cards for each emergency
 - student chooses:
   - one fuel pack
-  - one power result
+  - one power result route
 
 Reason for change:
 
 - user said Chapters 3 and 4 felt like plain quizzes
 - also a formatting/layout issue was noticed in Chapter 3 and fixed during this redesign
+- latest refactor made the station feel more like restoring cell power while preserving the same 10-point score
 
 ### Chapter 4: `Glucose Journey`
 
@@ -292,14 +309,16 @@ Original version:
 
 Current version:
 
-- more comic/story framing
-- story cards / route choice / journey language
+- `Molecule Courier Map` framing
+- visible route map with a glucose token moving across checkpoints
+- route cards / cargo tags / journey language
 - still scored, but presented more like an adventure path than a plain quiz
 - single-card story panels use `story_single`; shared helper `isSingleChoicePanel()` keeps rendering and scoring aligned
 
 Reason for change:
 
 - user wanted it to feel more fun and less like a quiz
+- latest refactor makes the route/state visible instead of presenting only a story prompt plus choices
 
 ### Chapter 5: `Misconception Challenge`
 
@@ -366,23 +385,54 @@ Important implementation note:
    - consolidated backend score/attempt extraction around `CHAPTER_META`
    - removed old unused checkbox helper functions from the client
 
+8. User playtested again and said the app still feels too much like a quiz.
+   - decided not to rush into superficial gamification
+   - added `src/GAME_REDESIGN_LLM_BRIEF.md` as a detailed handoff for generating gameplay/UI redesign options
+   - documented that the core problem is the interaction loop, not only the visual styling
+
+9. User asked for a 4-agent review, 5th-agent synthesis, implementation, and end-to-end test.
+   - four agents assessed gameplay, frontend/UI, backend/data compatibility, and testing
+   - a fifth agent synthesized the safest implementation scope
+   - implemented a frontend-only `Cell Rescue Mission` pass
+   - changed the hub into a `Cell Rescue Map`
+   - changed Chapter 1 language into an organelle dispatch console
+   - changed Chapter 2 language into a reaction engine
+   - changed Chapter 3 into an ATP rescue grid with a visible ATP meter
+   - changed Chapter 4 into a glucose courier route map
+   - preserved chapter IDs, raw possible values, and sheet schema
+
+10. User approved the security improvement plan for rollout.
+   - changed Apps Script deployment access from `ANYONE` to `DOMAIN`
+   - removed all student-facing teacher skip and destructive reset controls
+   - changed saved scoring so the client submits prompt IDs and selected answers, while `Code.gs` recomputes scores server-side
+   - moved canonical answer keys out of downloaded frontend files and into `SERVER_GRADEBOOK`
+   - added strict prompt/answer validation, response count limits, string length limits, and details JSON size protection
+   - added spreadsheet-safe string handling for formula-like values
+   - removed `XFrameOptionsMode.ALLOWALL`
+   - changed spreadsheet setup to require `CELL_ENERGY_QUEST_SPREADSHEET_ID`
+
 ## Known Temporary / Intentional Tradeoffs
 
-- `Teacher Skip` is temporary and should be removed before classroom rollout.
+- `Teacher Skip` has been removed from the student UI and backend scoring path.
 - Chapter 2 visual hints are not true image assets yet.
 - Some backend progress-sheet columns remain from the removed Chapter 5 for compatibility.
 - The app structure is functional-first; visual polish can still be improved later.
-- The backend now clamps and derives normal attempt scores, but the app is still not a high-security assessment system because gameplay runs in the browser.
+- The backend now grades persisted scores, but this remains a classroom review game, not a high-stakes exam platform.
+- Current gameplay is more game-framed, but several interactions still use radio/checkbox choice controls under the hood.
+- Next UI work can go deeper by making molecule routing and organelle machine behavior more spatial/animated, not only changing labels.
 
 ## Things an LLM Should Be Careful About Next
 
 - Do not reintroduce Chapter 5 accidentally through `CHAPTER_ORDER`, totals, or percent math.
 - If changing score totals, update both frontend and backend calculations.
-- If removing the teacher skip, remove both UI buttons and `teacherSkipChapter()`.
+- Do not reintroduce student-accessible teacher skip or destructive reset behavior.
+- Do not put canonical answer keys back into `GameData.html` or `Client.html`; backend grading must stay authoritative.
+- If adding richer in-round feedback, prefer a server endpoint that returns bounded feedback for one prompt at a time.
 - If replacing emoji scene hints with real images, update Chapter 2/3/4 render paths without breaking layout on iPads.
 - Be careful with Google Sheet compatibility. The backend currently expects the existing header schema.
 - Keep `story_single` / single-choice rendering and scoring aligned through `isSingleChoicePanel()`.
 - Preserve the save-in-progress guard or replace it with an equivalent duplicate-submit protection.
+- Before proposing a major gamified redesign, read `src/GAME_REDESIGN_LLM_BRIEF.md`.
 - If changing chapter IDs, update:
   - `CHAPTER_ORDER`
   - `CHAPTER_LABELS`

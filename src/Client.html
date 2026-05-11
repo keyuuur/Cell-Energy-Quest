@@ -54,12 +54,12 @@
       <section class="hero-grid">
         <div class="panel">
           <p class="eyebrow">Mission Start</p>
-          <h2>Power the cell by connecting photosynthesis and cellular respiration.</h2>
-          <p class="panel-note">This quest is built for quick, self-paced Biology review. You will unlock four chapters in order, save your best scores, and get immediate feedback as you go.</p>
+          <h2>Rescue the cell by routing energy through its organelles.</h2>
+          <p class="panel-note">This self-paced Biology mission asks you to move molecule cargo, restore ATP, and connect photosynthesis with aerobic cellular respiration.</p>
           <div class="score-strip">
             <div class="score-card">
               <div class="score-number">4</div>
-              <div>chapters in one continuous quest</div>
+              <div>cell stations to restore</div>
             </div>
             <div class="score-card">
               <div class="score-number">40</div>
@@ -67,7 +67,7 @@
             </div>
             <div class="score-card">
               <div class="score-number">5/10</div>
-              <div>needed to unlock the next chapter</div>
+              <div>mission rating needed to unlock the next station</div>
             </div>
           </div>
         </div>
@@ -75,7 +75,7 @@
           <div>
             <small>Student Sign In</small>
             <h3>Cell Energy Quest</h3>
-            <p>Enter your first and last name to continue or resume your saved quest.</p>
+            <p>Your school Google sign-in saves your progress. Your name is only used as the display name your teacher sees.</p>
           </div>
           <div>
             <div class="form-grid">
@@ -152,62 +152,149 @@
     const progress = appState.progress;
     app.innerHTML = `
       <section class="panel">
-        <p class="eyebrow">Continue Quest</p>
+        <p class="eyebrow">Continue Cell Rescue</p>
         <h2>Welcome back, ${escapeHtml(appState.student.fullName)}.</h2>
-        <p class="panel-note">Your best scores are saved. You can continue from your next unlocked chapter or replay any chapter you have already reached.</p>
+        <p class="panel-note">Your best mission ratings are saved to your school Google account. Continue from the next unlocked station or replay any station you have already reached.</p>
         <div class="summary-grid">
           ${CHAPTER_ORDER.map(renderContinueScoreCard).join('')}
         </div>
         <div class="actions">
-          <button class="btn btn-primary" id="continue-button">Continue Quest</button>
-          <button class="btn btn-secondary" id="briefing-button">Review Mission Briefing</button>
-        </div>
-        <div class="actions">
-          <button class="btn btn-danger" id="reset-button">Start Over Full Quest</button>
+          <button class="btn btn-primary" id="continue-button">Continue Rescue</button>
+          <button class="btn btn-secondary" id="briefing-button">Review Rescue Briefing</button>
         </div>
       </section>
     `;
 
     document.getElementById('continue-button').addEventListener('click', renderChapterHub);
     document.getElementById('briefing-button').addEventListener('click', renderMissionBriefing);
-    document.getElementById('reset-button').addEventListener('click', resetQuest);
   }
 
   function renderContinueScoreCard(chapterId) {
     const unlocked = appState.progress.unlockedChapters.includes(chapterId);
+    const meta = getChapterMissionMeta(chapterId);
     return `
       <div class="score-card">
-        <div class="tag">${unlocked ? 'Unlocked' : 'Locked'}</div>
+        <span class="quest-icon">${escapeHtml(meta.icon)}</span>
+        <div class="tag">${unlocked ? 'Station online' : 'Signal locked'}</div>
         <h3>${escapeHtml(CHAPTER_LABELS[chapterId])}</h3>
-        <p>Best: ${appState.progress.bestScores[chapterId] || 0}/10</p>
-        <p class="subtle">Attempts: ${appState.progress.attempts[chapterId] || 0}</p>
+        <p>${escapeHtml(meta.objective)}</p>
+        <p>Best mission rating: ${appState.progress.bestScores[chapterId] || 0}/10</p>
+        <p class="subtle">Runs: ${appState.progress.attempts[chapterId] || 0}</p>
       </div>
     `;
   }
 
+  function getChapterMissionMeta(chapterId) {
+    const fallback = {
+      stage: CHAPTER_LABELS[chapterId] || 'Cell Mission',
+      icon: '🧬',
+      station: 'Cell Station',
+      objective: 'Solve the cell-energy mission.',
+      reward: 'Progress'
+    };
+    return (typeof CHAPTER_MISSION_META !== 'undefined' && CHAPTER_MISSION_META[chapterId])
+      ? CHAPTER_MISSION_META[chapterId]
+      : fallback;
+  }
+
+  function renderMissionHud(options) {
+    const percentValue = options.percent == null ? (appState.progress.bestPercentScore || 0) : options.percent;
+    const percent = Math.max(0, Math.min(100, Number(percentValue)));
+    return `
+      <div class="mission-hud">
+        <div class="mission-hud-main">
+          <p class="eyebrow">${escapeHtml(options.eyebrow || 'Cell Rescue Mission')}</p>
+          <h2>${escapeHtml(options.title)}</h2>
+          <p>${escapeHtml(options.subtitle || '')}</p>
+          ${renderProgressTrack(percent, options.progressLabel || 'Cell stability')}
+        </div>
+        <div class="mission-hud-stats">
+          <div class="mission-stat">
+            <span class="subtle">Best rescue data</span>
+            <strong>${appState.progress.bestTotalScore || 0}/${TOTAL_POSSIBLE_SCORE}</strong>
+          </div>
+          <div class="mission-stat">
+            <span class="subtle">Systems restored</span>
+            <strong>${getPassedChapterCount()}/${CHAPTER_ORDER.length}</strong>
+          </div>
+          <div class="mission-stat">
+            <span class="subtle">Next station</span>
+            <strong>${escapeHtml(CHAPTER_LABELS[getNextPlayableChapter()] || 'Complete')}</strong>
+          </div>
+          <div class="mission-stat">
+            <span class="subtle">Save status</span>
+            <strong>${appState.progress.questCompleted ? 'Complete' : 'Active'}</strong>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderProgressTrack(percent, label) {
+    const clampedPercent = Math.max(0, Math.min(100, Number(percent == null ? 0 : percent)));
+    return `
+      <div class="u-mt-16">
+        <div class="meter-header">
+          <strong>${escapeHtml(label || 'Progress')}</strong>
+          <span>${Math.round(clampedPercent)}%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${clampedPercent}%"></div></div>
+      </div>
+    `;
+  }
+
+  function renderMoleculeTokens(cardIds) {
+    return `
+      <div class="token-row">
+        ${cardIds.map(function(cardId) {
+          return `<span class="molecule-token">${escapeHtml(formatCardLabel(cardId))}</span>`;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderGameNudge(message) {
+    return message ? `<div class="game-nudge">${escapeHtml(message)}</div>` : '';
+  }
+
+  function getPassedChapterCount() {
+    return CHAPTER_ORDER.filter(function(chapterId) {
+      return (appState.progress.bestScores[chapterId] || 0) >= 5;
+    }).length;
+  }
+
   function renderMissionBriefing() {
+    recalculateProgressTotals();
     const app = getAppRoot();
     app.innerHTML = `
       <section class="panel">
-        <p class="eyebrow">Mission Briefing</p>
-        <h2>Two processes power the cell story.</h2>
+        ${renderMissionHud({
+          eyebrow: 'Cell Rescue Briefing',
+          title: 'You are the cell-energy engineer.',
+          subtitle: 'Your job is to keep a living cell powered by routing molecules through chloroplasts and mitochondria.',
+          percent: appState.progress.bestPercentScore,
+          progressLabel: 'Current rescue readiness'
+        })}
         <div class="brief-grid">
           <div class="chapter-card">
-            <h3>Matter and energy</h3>
-            <p>Molecules are matter. Glucose is a molecule that stores chemical energy. ATP is the usable energy molecule cells use.</p>
+            <span class="quest-icon">🧃</span>
+            <h3>Move molecule cargo</h3>
+            <p>Molecules are matter. Glucose is cargo that stores chemical energy. ATP is the usable energy cells spend to do work.</p>
           </div>
           <div class="chapter-card">
-            <h3>Two big processes</h3>
-            <p>Photosynthesis makes glucose and oxygen. Aerobic cellular respiration uses glucose and oxygen to make ATP.</p>
+            <span class="quest-icon">🌿</span>
+            <h3>Run the chloroplast station</h3>
+            <p>Photosynthesis uses carbon dioxide, water, and sunlight in chloroplasts to make glucose and oxygen.</p>
           </div>
           <div class="chapter-card">
-            <h3>Two main organelles</h3>
-            <p>Chloroplasts are the site of photosynthesis. Mitochondria are the site of aerobic cellular respiration.</p>
+            <span class="quest-icon">⚡</span>
+            <h3>Restore the ATP grid</h3>
+            <p>Aerobic cellular respiration uses glucose and oxygen in mitochondria to make ATP, carbon dioxide, and water.</p>
           </div>
         </div>
         <div class="actions">
-          <button class="btn btn-primary" id="briefing-next">Open Chapter Hub</button>
-          <button class="btn btn-secondary" id="briefing-skip">Skip to Next Chapter</button>
+          <button class="btn btn-primary" id="briefing-next">Open Cell Map</button>
+          <button class="btn btn-secondary" id="briefing-skip">Jump to Active Station</button>
         </div>
       </section>
     `;
@@ -225,32 +312,21 @@
     const nextChapter = getNextPlayableChapter();
     app.innerHTML = `
       <section class="panel">
-        <p class="eyebrow">Chapter Hub</p>
-        <h2>${escapeHtml(appState.student.fullName)}'s Quest Dashboard</h2>
-        <p class="panel-note">Work through the chapters in order. Replaying a chapter only updates your saved score if you do better than before.</p>
-        <div class="score-strip">
-          <div class="score-card">
-            <div class="score-number">${appState.progress.bestTotalScore}/${TOTAL_POSSIBLE_SCORE}</div>
-            <div>best total score</div>
-          </div>
-          <div class="score-card">
-            <div class="score-number">${appState.progress.bestPercentScore}%</div>
-            <div>best percent</div>
-          </div>
-          <div class="score-card">
-            <div class="score-number">${appState.progress.questCompleted ? 'Yes' : 'No'}</div>
-            <div>quest complete</div>
-          </div>
-        </div>
-        <div class="chapter-grid">
+        ${renderMissionHud({
+          eyebrow: 'Cell Rescue Map',
+          title: `${appState.student.fullName}'s cell systems`,
+          subtitle: 'Restore each station in order. Replays are safe: only higher mission scores replace saved best scores.',
+          percent: appState.progress.bestPercentScore,
+          progressLabel: 'Cell stability restored'
+        })}
+        <div class="cell-map">
           ${CHAPTER_ORDER.map(function(chapterId) {
             return renderChapterHubCard(chapterId, nextChapter);
           }).join('')}
         </div>
         <div class="actions">
-          <button class="btn btn-primary" id="next-chapter-button">${appState.progress.questCompleted ? 'View Final Score' : 'Start Next Unlocked Chapter'}</button>
-          <button class="btn btn-secondary" id="review-briefing-button">Review Mission Briefing</button>
-          <button class="btn btn-danger" id="teacher-skip-next">Teacher Skip Current Checkpoint</button>
+          <button class="btn btn-primary" id="next-chapter-button">${appState.progress.questCompleted ? 'View Final Debrief' : 'Enter Active Station'}</button>
+          <button class="btn btn-secondary" id="review-briefing-button">Review Rescue Briefing</button>
         </div>
       </section>
     `;
@@ -272,9 +348,6 @@
       }
     });
     document.getElementById('review-briefing-button').addEventListener('click', renderMissionBriefing);
-    document.getElementById('teacher-skip-next').addEventListener('click', function() {
-      teacherSkipChapter(getNextPlayableChapter());
-    });
   }
 
   function renderChapterHubCard(chapterId, nextChapter) {
@@ -282,19 +355,36 @@
     const best = appState.progress.bestScores[chapterId] || 0;
     const latest = appState.progress.latestScores[chapterId] || 0;
     const attempts = appState.progress.attempts[chapterId] || 0;
+    const meta = getChapterMissionMeta(chapterId);
+    const passed = best >= 5;
     const stateClass = !unlocked ? 'locked' : (chapterId === nextChapter ? 'active' : '');
     return `
-      <div class="chapter-card ${stateClass}">
+      <div class="chapter-card quest-node-card ${stateClass}">
+        <span class="quest-icon">${escapeHtml(meta.icon)}</span>
         <div class="chapter-meta">
-          <span class="tag">${unlocked ? 'Unlocked' : 'Locked'}</span>
-          ${best >= 5 ? '<span class="tag">Passed</span>' : ''}
+          <span class="tag">${unlocked ? 'Station online' : 'Signal locked'}</span>
+          ${passed ? '<span class="tag">Restored</span>' : ''}
         </div>
+        <p class="eyebrow">${escapeHtml(meta.stage)}</p>
         <h3>${escapeHtml(CHAPTER_LABELS[chapterId])}</h3>
-        <p>Best score: <strong>${best}/10</strong></p>
-        <p>Latest score: <strong>${latest}/10</strong></p>
-        <p class="subtle">Attempts: ${attempts}</p>
+        <p>${escapeHtml(meta.objective)}</p>
+        <p class="subtle"><strong>${escapeHtml(meta.station)}</strong></p>
+        <div class="score-strip">
+          <div>
+            <strong>${best}/10</strong>
+            <div class="subtle">best</div>
+          </div>
+          <div>
+            <strong>${latest}/10</strong>
+            <div class="subtle">latest</div>
+          </div>
+          <div>
+            <strong>${attempts}</strong>
+            <div class="subtle">runs</div>
+          </div>
+        </div>
         <button class="btn ${unlocked ? 'btn-primary' : 'btn-secondary'}" id="chapter-button-${chapterId}" ${unlocked ? '' : 'disabled'}>
-          ${attempts ? 'Replay Chapter' : 'Start Chapter'}
+          ${attempts ? 'Replay Station' : 'Enter Station'}
         </button>
       </div>
     `;
@@ -348,60 +438,60 @@
 
     function renderPrompt(feedback) {
       const item = prompts[currentIndex];
+      const meta = getChapterMissionMeta('organelle_command');
       const app = getAppRoot();
       const progressPercent = Math.round((currentIndex / prompts.length) * 100);
       app.innerHTML = `
         <section class="panel">
-          <p class="eyebrow">Chapter 1</p>
-          <h2>Organelle Command</h2>
-          <p>Sort each clue into Chloroplast or Mitochondria.</p>
-          <div class="progress-bar"><div class="progress-fill" style="width:${progressPercent}%"></div></div>
+          ${renderMissionHud({
+            eyebrow: 'Chapter 1 • ' + meta.stage,
+            title: 'Route each cell alert to the right organelle bay',
+            subtitle: 'Tap the station that can solve the alert. Chloroplasts run photosynthesis; mitochondria run aerobic cellular respiration.',
+            percent: progressPercent,
+            progressLabel: `Dispatch ${currentIndex + 1} of ${prompts.length}`
+          })}
           <div class="prompt-card" style="margin-top:16px;">
-            <p class="tag">Prompt ${currentIndex + 1} of ${prompts.length}</p>
+            <p class="tag">Incoming cell alert</p>
             <h3>${escapeHtml(item.prompt)}</h3>
           </div>
-          <div class="choices-grid" style="margin-top:16px;">
+          <div class="cell-status-grid">
             ${['chloroplast', 'mitochondria'].map(function(category) {
-              return `<button class="category-button" data-category="${category}">${formatCategory(category)}</button>`;
+              const processText = category === 'chloroplast'
+                ? 'Photosynthesis station: sunlight, carbon dioxide, water → glucose and oxygen'
+                : 'ATP station: glucose and oxygen → ATP, carbon dioxide, and water';
+              return `
+                <button class="category-button cell-station" data-category="${category}">
+                  <span class="quest-icon">${category === 'chloroplast' ? '🌿' : '⚡'}</span>
+                  <strong>${formatCategory(category)} Bay</strong>
+                  <span class="subtle">${escapeHtml(processText)}</span>
+                </button>
+              `;
             }).join('')}
           </div>
           ${feedback ? renderFeedbackCard(feedback.correct, feedback.message) : ''}
-          <div class="actions">
-            <button class="btn btn-danger" id="teacher-skip-current">Teacher Skip Chapter</button>
-          </div>
         </section>
       `;
 
       Array.from(document.querySelectorAll('[data-category]')).forEach(function(button) {
         button.addEventListener('click', function() {
           const selectedCategory = button.getAttribute('data-category');
-          const isCorrect = selectedCategory === item.correctCategory;
-          if (isCorrect) {
-            correctCount += 1;
-          }
 
           appState.session.responses.push({
             promptId: item.id,
-            studentAnswer: selectedCategory,
-            correct: isCorrect,
-            pointsEarned: isCorrect ? 1 : 0,
-            pointsPossible: 1
+            studentAnswer: selectedCategory
           });
 
           const nextFeedback = {
-            correct: isCorrect,
-            message: isCorrect ? item.feedbackCorrect : item.feedbackIncorrect
+            correct: true,
+            message: 'Dispatch logged. Your final station rating is securely checked when this chapter is submitted.'
           };
           currentIndex += 1;
           if (currentIndex >= prompts.length) {
-            finishChapter('organelle_command', correctCount, 10, nextFeedback);
+            finishChapter('organelle_command', 0, 10, nextFeedback);
           } else {
             renderPrompt(nextFeedback);
           }
         });
-      });
-      document.getElementById('teacher-skip-current').addEventListener('click', function() {
-        teacherSkipChapter('organelle_command');
       });
     }
 
@@ -420,17 +510,21 @@
 
     function renderRound() {
       const round = rounds[roundIndex];
+      const meta = getChapterMissionMeta('reactant_factory');
       const app = getAppRoot();
       const progressPercent = Math.round((roundIndex / rounds.length) * 100);
       app.innerHTML = `
         <section class="panel">
-          <p class="eyebrow">Chapter 2</p>
-          <h2>Reactant Factory</h2>
-          <p>Build each reaction by placing the correct inputs, organelle, and outputs. Then run the reaction. You get two tries per part.</p>
-          <div class="progress-bar"><div class="progress-fill" style="width:${progressPercent}%"></div></div>
+          ${renderMissionHud({
+            eyebrow: 'Chapter 2 • ' + meta.stage,
+            title: 'Operate the cell-energy reaction engine',
+            subtitle: 'Load molecule tokens into the correct ports, choose the organelle machine, then run the reaction. The secure station computer grades the full run when you submit.',
+            percent: progressPercent,
+            progressLabel: `Engine round ${roundIndex + 1} of ${rounds.length}`
+          })}
           <div class="factory-board" style="margin-top:16px;">
             <div class="prompt-card">
-              <p class="tag">Round ${roundIndex + 1} of ${rounds.length}</p>
+              <p class="tag">Engine order ${roundIndex + 1} of ${rounds.length}</p>
               <h3>${escapeHtml(round.title)}</h3>
               <p>${escapeHtml(round.prompt)}</p>
             </div>
@@ -440,7 +534,6 @@
             <div class="actions">
               <button class="btn btn-primary" id="run-reaction">Run Reaction</button>
               <button class="btn btn-secondary" id="clear-selection">Clear Round</button>
-              <button class="btn btn-danger" id="teacher-skip-current">Teacher Skip Chapter</button>
             </div>
           </div>
         </section>
@@ -454,9 +547,6 @@
         feedback = null;
         currentSelection = createFactorySelection(round);
         renderRound();
-      });
-      document.getElementById('teacher-skip-current').addEventListener('click', function() {
-        teacherSkipChapter('reactant_factory');
       });
     }
 
@@ -500,34 +590,19 @@
 
       roundAttemptCount += 1;
 
-      if (result.isFullyCorrect) {
-        appState.session.chapterRawScore += result.pointsEarned;
-        appState.session.chapterRawPossible += result.pointsPossible;
-        appState.session.responses.push(result.response);
-        feedback = { correct: true, message: result.feedback };
-        moveToNextRound();
-        return;
-      }
-
-      if (roundAttemptCount === 1) {
+      if (!result.isComplete) {
         feedback = {
           correct: false,
-          message: `${result.feedback} Try this round one more time before we reveal the answer.`
+          message: result.feedback
         };
         renderRound();
         return;
       }
 
-      appState.session.chapterRawScore += 0;
-      appState.session.chapterRawPossible += result.pointsPossible;
-      appState.session.responses.push(Object.assign({}, result.response, {
-        pointsEarned: 0,
-        correct: false,
-        revealedAnswer: result.correctAnswer
-      }));
+      appState.session.responses.push(result.response);
       feedback = {
-        correct: false,
-        message: `${result.feedback} Correct answer: ${result.correctAnswer}`
+        correct: true,
+        message: result.feedback
       };
       moveToNextRound();
     }
@@ -536,8 +611,7 @@
       roundIndex += 1;
       roundAttemptCount = 0;
       if (roundIndex >= rounds.length) {
-        const chapterScore = Math.round((appState.session.chapterRawScore / 24) * 10);
-        finishChapter('reactant_factory', chapterScore, 10, feedback);
+        finishChapter('reactant_factory', 0, 10, feedback);
       } else {
         currentSelection = createFactorySelection(rounds[roundIndex]);
         selectedCardId = null;
@@ -648,46 +722,71 @@
     });
     let currentIndex = 0;
     let totalPoints = 0;
+    let stationMessage = '';
 
     function renderRound(feedback) {
       const round = rounds[currentIndex];
+      const meta = getChapterMissionMeta('mitochondria_power');
       const app = getAppRoot();
       const progressPercent = Math.round((currentIndex / rounds.length) * 100);
+      const atpPercent = Math.min(100, 24 + (currentIndex * 9) + (totalPoints * 6));
       app.innerHTML = `
         <section class="panel">
-          <p class="eyebrow">Chapter 3</p>
-          <h2>Mitochondria Power Plant</h2>
-          <p>Respond to each ATP emergency by choosing the best fuel pack and the best power result.</p>
-          <div class="progress-bar"><div class="progress-fill" style="width:${progressPercent}%"></div></div>
-          <div class="scene-hint-card mission-card" style="margin-top:16px;">
+          ${renderMissionHud({
+            eyebrow: 'Chapter 3 • ' + meta.stage,
+            title: 'Restore the ATP grid',
+            subtitle: 'Feed mitochondria the right fuel and route the power result to the cell task that is blinking red.',
+            percent: progressPercent,
+            progressLabel: `Emergency ${currentIndex + 1} of ${rounds.length}`
+          })}
+          <div class="meter-panel">
+            <div class="meter-header">
+              <strong>ATP reserve</strong>
+              <span>${atpPercent}% charged</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill" style="width:${atpPercent}%"></div></div>
+            <p class="subtle u-mt-16">Each rescue choice is logged, then the secure station computer scores the chapter when you finish.</p>
+          </div>
+          <div class="scene-hint-card mission-card">
             <div class="scene-emoji">${escapeHtml(round.sceneEmoji)}</div>
             <div>
-              <p class="tag">${escapeHtml(round.activity)}</p>
+              <p class="tag">${escapeHtml(round.activity)} needs power</p>
               <h3>${escapeHtml(round.emergency)}</h3>
-              <p class="subtle">Choose the fuel pack that lets mitochondria run aerobic cellular respiration, then choose what that reaction gives the cell.</p>
+              <p class="subtle">Mitochondria can run aerobic cellular respiration only when the fuel pack includes glucose and oxygen.</p>
             </div>
           </div>
-          <div class="brief-grid mission-grid" style="margin-top:16px;">
+          <div class="cell-status-grid">
+            ${rounds.map(function(task, index) {
+              const taskClass = index < currentIndex ? 'restored' : (index === currentIndex ? 'active' : '');
+              return `
+                <div class="cell-station ${taskClass}">
+                  <span class="tag">${index < currentIndex ? 'Restored' : (index === currentIndex ? 'Current alert' : 'Queued')}</span>
+                  <h4>${escapeHtml(task.sceneEmoji)} ${escapeHtml(task.activity)}</h4>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="rescue-grid">
             <div class="chapter-card">
-              <h3>Pick the fuel pack</h3>
+              <h3>Load fuel into mitochondria</h3>
               <div class="mission-options">
                 ${round.supplyChoices.map(function(choice) {
-                  return renderMissionChoice(round.id + '-supply', choice.id, choice.label, choice.cards.map(formatCardLabel).join(' + '));
+                  return renderRescueChoice(round.id + '-supply', choice.id, choice.label, choice.cards);
                 }).join('')}
               </div>
             </div>
             <div class="chapter-card">
-              <h3>Pick the power result</h3>
+              <h3>Route the result to the cell</h3>
               <div class="mission-options">
                 ${round.resultChoices.map(function(choice) {
-                  return renderMissionChoice(round.id + '-result', choice.id, choice.label, '');
+                  return renderRescueChoice(round.id + '-result', choice.id, choice.label, []);
                 }).join('')}
               </div>
             </div>
           </div>
+          ${renderGameNudge(stationMessage)}
           <div class="actions">
             <button class="btn btn-primary" id="power-submit">Power the Cell</button>
-            <button class="btn btn-danger" id="teacher-skip-current">Teacher Skip Chapter</button>
           </div>
           ${feedback ? renderFeedbackCard(feedback.correct, feedback.message) : ''}
         </section>
@@ -697,39 +796,30 @@
         const selectedSupply = getSingleSelected(round.id + '-supply');
         const selectedResult = getSingleSelected(round.id + '-result');
         if (!selectedSupply || !selectedResult) {
-          alert('Choose one fuel pack and one power result first.');
+          stationMessage = 'Load one fuel pack and choose one power result before firing the mitochondria.';
+          renderRound(feedback);
           return;
         }
-        const inputsCorrect = selectedSupply === round.correctSupply;
-        const outputsCorrect = selectedResult === round.correctResult;
-        const points = (inputsCorrect ? 1 : 0) + (outputsCorrect ? 1 : 0);
-        totalPoints += points;
-
         appState.session.responses.push({
           promptId: round.id,
           studentAnswer: {
             supply: selectedSupply,
             result: selectedResult
-          },
-          correct: points === 2,
-          pointsEarned: points,
-          pointsPossible: 2
+          }
         });
 
         currentIndex += 1;
+        stationMessage = '';
         const nextFeedback = {
-          correct: points === 2,
-          message: round.feedback
+          correct: true,
+          message: 'Rescue logged. Your final ATP station rating is securely checked when this chapter is submitted.'
         };
 
         if (currentIndex >= rounds.length) {
-          finishChapter('mitochondria_power', totalPoints, 10, nextFeedback);
+          finishChapter('mitochondria_power', 0, 10, nextFeedback);
         } else {
           renderRound(nextFeedback);
         }
-      });
-      document.getElementById('teacher-skip-current').addEventListener('click', function() {
-        teacherSkipChapter('mitochondria_power');
       });
     }
 
@@ -739,34 +829,41 @@
   function renderGlucoseJourney() {
     let currentIndex = 0;
     let totalPoints = 0;
+    let routeMessage = '';
 
     function renderPanel(feedback) {
       const panel = GLUCOSE_JOURNEY_PANELS[currentIndex];
+      const meta = getChapterMissionMeta('glucose_journey');
       const app = getAppRoot();
       const progressPercent = Math.round((currentIndex / GLUCOSE_JOURNEY_PANELS.length) * 100);
       app.innerHTML = `
         <section class="panel">
-          <p class="eyebrow">Chapter 4</p>
-          <h2>Glucose Journey</h2>
-          <p>Guide glucose through a short comic-style adventure from leaf to ATP.</p>
-          <div class="progress-bar"><div class="progress-fill" style="width:${progressPercent}%"></div></div>
+          ${renderMissionHud({
+            eyebrow: 'Chapter 4 • ' + meta.stage,
+            title: 'Guide glucose through the cell-energy route',
+            subtitle: 'Move the glucose token from its leaf launch through the choices that connect photosynthesis to cellular respiration.',
+            percent: progressPercent,
+            progressLabel: `Route checkpoint ${currentIndex + 1} of ${GLUCOSE_JOURNEY_PANELS.length}`
+          })}
+          ${renderGlucoseRouteMap(currentIndex)}
           <div class="scene-hint-card story-card" style="margin-top:16px;">
             <div class="scene-emoji">${escapeHtml(panel.sceneEmoji || '🧪')}</div>
             <div>
-              <p class="tag">Panel ${currentIndex + 1} of ${GLUCOSE_JOURNEY_PANELS.length}</p>
+              <p class="tag">Courier checkpoint ${currentIndex + 1} of ${GLUCOSE_JOURNEY_PANELS.length}</p>
               <h3>${escapeHtml(panel.title)}</h3>
               ${panel.story ? `<p>${escapeHtml(panel.story)}</p>` : ''}
             </div>
           </div>
           <div class="prompt-card" style="margin-top:16px;">
             <p><strong>${escapeHtml(panel.question)}</strong></p>
+            <p class="subtle">Pick the route card that keeps the molecule journey biologically accurate.</p>
           </div>
-          <div class="question-stack story-stack" style="margin-top:16px;">
+          <div class="route-choice-grid">
             ${renderJourneyOptions(panel)}
           </div>
+          ${renderGameNudge(routeMessage)}
           <div class="actions">
-            <button class="btn btn-primary" id="journey-submit">Continue the Story</button>
-            <button class="btn btn-danger" id="teacher-skip-current">Teacher Skip Chapter</button>
+            <button class="btn btn-primary" id="journey-submit">Move Glucose</button>
           </div>
           ${feedback ? renderFeedbackCard(feedback.correct, feedback.message) : ''}
         </section>
@@ -777,90 +874,83 @@
           ? getSingleSelected(panel.id)
           : getMultiSelected(panel.id);
         if (isSingleChoicePanel(panel) && !selected) {
-          alert('Choose a story card before continuing.');
+          routeMessage = 'Choose one route card before moving the glucose token.';
+          renderPanel(feedback);
           return;
         }
-        const result = scoreJourneyPanel(panel, selected);
-        totalPoints += result.points;
         appState.session.responses.push({
           promptId: panel.id,
-          studentAnswer: selected,
-          correct: result.points === panel.points,
-          pointsEarned: result.points,
-          pointsPossible: panel.points
+          studentAnswer: selected
         });
 
         currentIndex += 1;
+        routeMessage = '';
         const nextFeedback = {
-          correct: result.points === panel.points,
-          message: panel.feedback
+          correct: true,
+          message: 'Route checkpoint logged. Your final glucose journey rating is securely checked when this chapter is submitted.'
         };
 
         if (currentIndex >= GLUCOSE_JOURNEY_PANELS.length) {
-          finishChapter('glucose_journey', totalPoints, 10, nextFeedback);
+          finishChapter('glucose_journey', 0, 10, nextFeedback);
         } else {
           renderPanel(nextFeedback);
         }
-      });
-      document.getElementById('teacher-skip-current').addEventListener('click', function() {
-        teacherSkipChapter('glucose_journey');
       });
     }
 
     renderPanel();
   }
 
+  function renderGlucoseRouteMap(activeIndex) {
+    return `
+      <div class="route-map">
+        ${GLUCOSE_JOURNEY_PANELS.map(function(panel, index) {
+          const nodeClass = index < activeIndex ? 'complete' : (index === activeIndex ? 'active' : '');
+          return `
+            <div class="route-node ${nodeClass}">
+              <div class="glucose-token">${index < activeIndex ? '✓' : 'G'}</div>
+              <span class="tag">${index < activeIndex ? 'Mapped' : (index === activeIndex ? 'Here now' : 'Ahead')}</span>
+              <h4>${escapeHtml(panel.title)}</h4>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
   function renderJourneyOptions(panel) {
     if (isSingleChoicePanel(panel)) {
       return panel.options.map(function(option, index) {
         return `
-          <label class="option-card story-option">
+          <label class="route-card">
             <input type="radio" name="${panel.id}" value="${escapeAttribute(option)}">
-            <strong>${escapeHtml(option)}</strong>
+            <div>
+              <span class="tag">Route ${index + 1}</span>
+              <strong>${escapeHtml(option)}</strong>
+            </div>
           </label>
         `;
       }).join('');
     }
 
-    return panel.options.map(function(option) {
+    return panel.options.map(function(option, index) {
       return `
-        <label class="option-card story-option">
+        <label class="route-card">
           <input type="checkbox" data-multi-group="${panel.id}" value="${escapeAttribute(option)}">
-          <strong>${escapeHtml(option)}</strong>
+          <div>
+            <span class="tag">Cargo tag ${index + 1}</span>
+            <strong>${escapeHtml(option)}</strong>
+          </div>
         </label>
       `;
     }).join('');
   }
 
   function scoreJourneyPanel(panel, selected) {
-    if (isSingleChoicePanel(panel)) {
-      return { points: panel.correctAnswers[0] === selected ? panel.points : 0 };
-    }
-
-    const selectedValues = Array.isArray(selected) ? selected : [];
-    const incorrectSelections = selectedValues.filter(function(item) {
-      return !panel.correctAnswers.includes(item);
-    });
-    const correctSelections = selectedValues.filter(function(item) {
-      return panel.correctAnswers.includes(item);
-    });
-
-    if (!incorrectSelections.length && correctSelections.length === panel.correctAnswers.length) {
-      return { points: panel.points };
-    }
-    if (!incorrectSelections.length && correctSelections.length >= 2) {
-      return { points: 1 };
-    }
     return { points: 0 };
   }
 
   function finishChapter(chapterId, chapterScore, rawPossibleScore, endingFeedback) {
-    const rawPossible = chapterId === 'reactant_factory' ? 24 : rawPossibleScore;
-    if (chapterId !== 'reactant_factory') {
-      appState.session.chapterRawScore = chapterScore;
-      appState.session.chapterRawPossible = rawPossible;
-    }
-
     const payload = {
       student: {
         firstName: appState.student.firstName,
@@ -870,11 +960,7 @@
       },
       chapter: {
         id: chapterId,
-        name: CHAPTER_LABELS[chapterId],
-        score: chapterScore,
-        rawScore: appState.session.chapterRawScore,
-        rawPossible: appState.session.chapterRawPossible,
-        passedThreshold: chapterScore >= 5
+        name: CHAPTER_LABELS[chapterId]
       },
       responses: appState.session.responses,
       clientTimestamp: new Date().toISOString()
@@ -898,44 +984,51 @@
       })
       .withFailureHandler(function(error) {
         appState.ui.saveInProgress = false;
-        renderSaveFailure(payload, error);
+        renderSaveFailure(payload, error, endingFeedback);
         setSaveStatus('Save failed', 'error');
       })
       .saveChapterAttempt(payload);
   }
 
   function renderChapterResult(chapter, saveResult, endingFeedback) {
-    const passed = chapter.score >= 5;
-    const bestScore = saveResult.saveSummary ? saveResult.saveSummary.bestScore : chapter.score;
+    const latestScore = saveResult.saveSummary ? saveResult.saveSummary.latestScore : (appState.progress.latestScores[chapter.id] || 0);
+    const passed = saveResult.saveSummary ? saveResult.saveSummary.passedThreshold : latestScore >= 5;
+    const bestScore = saveResult.saveSummary ? saveResult.saveSummary.bestScore : (appState.progress.bestScores[chapter.id] || latestScore);
+    const meta = getChapterMissionMeta(chapter.id);
     const app = getAppRoot();
     app.innerHTML = `
       <section class="panel">
-        <p class="eyebrow">Chapter Complete</p>
-        <h2>${escapeHtml(chapter.name)}</h2>
+        ${renderMissionHud({
+          eyebrow: 'Mission Debrief',
+          title: `${meta.icon} ${chapter.name}`,
+          subtitle: passed ? `${meta.reward} restored. The next station can come online.` : 'The station logged the attempt, but it needs another rescue run to unlock the next system.',
+          percent: appState.progress.bestPercentScore,
+          progressLabel: 'Saved cell stability'
+        })}
         ${endingFeedback ? renderFeedbackCard(endingFeedback.correct, endingFeedback.message) : ''}
         <div class="score-strip">
           <div class="score-card">
-            <div class="score-number">${chapter.score}/10</div>
-            <div>latest chapter score</div>
+            <div class="score-number">${latestScore}/10</div>
+            <div>latest mission rating</div>
           </div>
           <div class="score-card">
             <div class="score-number">${bestScore}/10</div>
-            <div>best saved score</div>
+            <div>best saved rating</div>
           </div>
           <div class="score-card">
             <div class="score-number">${appState.progress.bestTotalScore}/${TOTAL_POSSIBLE_SCORE}</div>
-            <div>best total score</div>
+            <div>cell rescue total</div>
           </div>
         </div>
         <div class="feedback-card ${passed ? 'correct' : 'incorrect'}">
-          <h3>${passed ? 'Next chapter unlocked.' : 'Replay needed to unlock the next chapter.'}</h3>
+          <h3>${passed ? 'Next station unlocked.' : 'Replay needed to restore this station.'}</h3>
           <p>${passed
-            ? 'You earned at least 5 out of 10, so the next part of the quest is now open.'
-            : 'You need at least 5 out of 10 on this chapter to unlock the next part. You can replay it right away.'}</p>
+            ? 'You earned at least 5 out of 10, so the next cell system is now open.'
+            : 'You need at least 5 out of 10 on this station to unlock the next part. You can replay it right away.'}</p>
         </div>
         <div class="actions">
-          <button class="btn btn-primary" id="chapter-result-next">${appState.progress.questCompleted ? 'View Final Score' : (passed ? 'Go to Chapter Hub' : 'Replay This Chapter')}</button>
-          <button class="btn btn-secondary" id="chapter-result-hub">Chapter Hub</button>
+          <button class="btn btn-primary" id="chapter-result-next">${appState.progress.questCompleted ? 'View Final Debrief' : (passed ? 'Return to Cell Map' : 'Replay This Station')}</button>
+          <button class="btn btn-secondary" id="chapter-result-hub">Cell Map</button>
         </div>
       </section>
     `;
@@ -954,7 +1047,7 @@
     document.getElementById('chapter-result-hub').addEventListener('click', renderChapterHub);
   }
 
-  function renderSaveFailure(payload, error) {
+  function renderSaveFailure(payload, error, endingFeedback) {
     const app = getAppRoot();
     app.innerHTML = `
       <section class="panel">
@@ -969,7 +1062,7 @@
       </section>
     `;
     document.getElementById('retry-save').addEventListener('click', function() {
-      saveChapterResult(payload);
+      saveChapterResult(payload, endingFeedback);
     });
     document.getElementById('hub-after-fail').addEventListener('click', renderChapterHub);
   }
@@ -979,16 +1072,18 @@
     const app = getAppRoot();
     app.innerHTML = `
       <section class="final-card">
-        <p class="eyebrow">Quest Summary</p>
-        <h2>Cell Energy Quest Complete</h2>
+        <p class="eyebrow">Final Rescue Debrief</p>
+        <h2>Cell Energy Systems Restored</h2>
         <p><strong>Student:</strong> ${escapeHtml(appState.student.fullName)}</p>
         <div class="summary-grid" style="margin-top:18px;">
           ${CHAPTER_ORDER.map(function(chapterId) {
+            const meta = getChapterMissionMeta(chapterId);
             return `
               <div class="score-card">
+                <span class="quest-icon">${escapeHtml(meta.icon)}</span>
                 <h3>${escapeHtml(CHAPTER_LABELS[chapterId])}</h3>
-                <p>Best: ${appState.progress.bestScores[chapterId] || 0}/10</p>
-                <p class="subtle">Latest: ${appState.progress.latestScores[chapterId] || 0}/10</p>
+                <p>${escapeHtml(meta.reward)}: ${appState.progress.bestScores[chapterId] || 0}/10</p>
+                <p class="subtle">Latest run: ${appState.progress.latestScores[chapterId] || 0}/10</p>
               </div>
             `;
           }).join('')}
@@ -1009,25 +1104,23 @@
         </div>
         <div class="feedback-card ${appState.progress.questCompleted ? 'correct' : 'incorrect'}" style="margin-top:18px;">
           <p>${appState.progress.questCompleted
-            ? 'Quest complete. Your best score has been saved.'
-            : 'You need at least 5/10 on each chapter to complete the quest. Replay the chapter below to unlock the next step.'}</p>
+            ? 'Cell rescue complete. Your best mission data has been saved.'
+            : 'You need at least 5/10 on each station to complete the rescue. Replay the station below to unlock the next step.'}</p>
         </div>
-        <h3 style="margin-top:20px;">Replay a Part</h3>
+        <h3 style="margin-top:20px;">Replay a Station</h3>
         <div class="replay-grid">
           ${CHAPTER_ORDER.map(function(chapterId) {
             return `
               <div class="chapter-card">
                 <h4>${escapeHtml(CHAPTER_LABELS[chapterId])}</h4>
-                <p>Best: ${appState.progress.bestScores[chapterId] || 0}/10</p>
-                <button class="btn btn-secondary" id="replay-${chapterId}">Replay this part</button>
+                <p>Best mission rating: ${appState.progress.bestScores[chapterId] || 0}/10</p>
+                <button class="btn btn-secondary" id="replay-${chapterId}">Replay this station</button>
               </div>
             `;
           }).join('')}
         </div>
         <div class="actions">
-          <button class="btn btn-primary" id="final-hub">Chapter Hub</button>
-          <button class="btn btn-danger" id="final-reset">Start Over Full Quest</button>
-          <button class="btn btn-secondary" id="final-skip-next">Teacher Skip Current Checkpoint</button>
+          <button class="btn btn-primary" id="final-hub">Cell Map</button>
         </div>
       </section>
     `;
@@ -1038,25 +1131,6 @@
       });
     });
     document.getElementById('final-hub').addEventListener('click', renderChapterHub);
-    document.getElementById('final-reset').addEventListener('click', resetQuest);
-    document.getElementById('final-skip-next').addEventListener('click', function() {
-      teacherSkipChapter(getNextPlayableChapter());
-    });
-  }
-
-  function resetQuest() {
-    setSaveStatus('Resetting quest...', 'warning');
-    google.script.run
-      .withSuccessHandler(function(result) {
-        hydrateProgress(result);
-        renderMissionBriefing();
-        setSaveStatus('Quest reset');
-      })
-      .withFailureHandler(function(error) {
-        setSaveStatus('Reset failed', 'error');
-        alert(getErrorMessage(error));
-      })
-      .resetStudentQuest(appState.student.firstName, appState.student.lastName);
   }
 
   function createFactorySelection(round) {
@@ -1093,53 +1167,37 @@
   }
 
   function evaluateBuildRound(round, selection) {
-    const process = BIO_PROCESSES[round.process];
     const inputs = compact(selection.inputs);
     const outputs = compact(selection.outputs);
-    const inputCorrect = sameMembers(inputs, process.inputs);
-    const organelleCorrect = selection.organelle === process.organelle;
-    const outputCorrect = sameMembers(outputs, process.outputs);
-    const noExtras = inputs.length === process.inputs.length && outputs.length === process.outputs.length;
-    const pointsEarned = (inputCorrect ? 1 : 0) + (organelleCorrect ? 1 : 0) + (outputCorrect ? 1 : 0) + (noExtras ? 1 : 0);
-    const isFullyCorrect = pointsEarned === 4;
+    const isComplete = Boolean(selection.organelle) && (inputs.length > 0 || outputs.length > 0);
 
     return {
-      pointsEarned: pointsEarned,
-      pointsPossible: 4,
-      isFullyCorrect: isFullyCorrect,
-      feedback: getBuildRoundFeedback(round.process, selection),
-      correctAnswer: formatBuildCorrectAnswer(process),
+      isComplete: isComplete,
+      feedback: isComplete
+        ? 'Reaction run logged. The secure station computer will score the whole engine sequence at the checkpoint.'
+        : 'Add molecule cards and choose an organelle before running this reaction.',
       response: {
         promptId: round.id,
         studentAnswer: {
           inputs: inputs,
           organelle: selection.organelle,
           outputs: outputs
-        },
-        correct: isFullyCorrect,
-        pointsEarned: pointsEarned,
-        pointsPossible: 4
+        }
       }
     };
   }
 
   function evaluateConnectionRound(round, selection) {
     const selectedCards = compact(selection.connection);
-    const cardsCorrect = sameMembers(selectedCards, round.correctCards);
-    const noExtras = selectedCards.length === round.correctCards.length;
-    const pointsEarned = (cardsCorrect ? 1 : 0) + (noExtras ? 1 : 0);
+    const isComplete = selectedCards.length > 0;
     return {
-      pointsEarned: pointsEarned,
-      pointsPossible: 2,
-      isFullyCorrect: pointsEarned === 2,
-      feedback: round.feedback,
-      correctAnswer: round.correctCards.map(formatCardLabel).join(' + '),
+      isComplete: isComplete,
+      feedback: isComplete
+        ? 'Connection logged. The secure station computer will score the molecule link at the checkpoint.'
+        : 'Choose at least one molecule card before running this connection.',
       response: {
         promptId: round.id,
-        studentAnswer: selectedCards,
-        correct: pointsEarned === 2,
-        pointsEarned: pointsEarned,
-        pointsPossible: 2
+        studentAnswer: selectedCards
       }
     };
   }
@@ -1183,6 +1241,18 @@
     `;
   }
 
+  function renderRescueChoice(groupName, value, title, cardIds) {
+    return `
+      <label class="rescue-choice">
+        <input type="radio" name="${groupName}" value="${escapeAttribute(value)}">
+        <div>
+          <strong>${escapeHtml(title)}</strong>
+          ${cardIds && cardIds.length ? renderMoleculeTokens(cardIds) : '<div class="subtle">Power result route</div>'}
+        </div>
+      </label>
+    `;
+  }
+
   function getSingleSelected(groupName) {
     const checked = document.querySelector(`input[name="${groupName}"]:checked`);
     return checked ? checked.value : '';
@@ -1197,43 +1267,10 @@
   function renderFeedbackCard(correct, message) {
     return `
       <div class="feedback-card ${correct ? 'correct' : 'incorrect'}">
-        <h3>${correct ? 'Nice work.' : 'Check this idea.'}</h3>
+        <h3>${correct ? 'System response: stable.' : 'System response: needs reroute.'}</h3>
         <p>${escapeHtml(message)}</p>
       </div>
     `;
-  }
-
-  function teacherSkipChapter(chapterId) {
-    const payload = {
-      student: {
-        firstName: appState.student.firstName,
-        lastName: appState.student.lastName,
-        fullName: appState.student.fullName,
-        key: appState.student.key
-      },
-      chapter: {
-        id: chapterId,
-        name: CHAPTER_LABELS[chapterId],
-        score: 10,
-        rawScore: 10,
-        rawPossible: 10,
-        passedThreshold: true
-      },
-      responses: [{
-        promptId: 'teacher_skip',
-        studentAnswer: 'teacher_skip',
-        correct: true,
-        pointsEarned: 10,
-        pointsPossible: 10,
-        skippedForTesting: true
-      }],
-      clientTimestamp: new Date().toISOString()
-    };
-
-    saveChapterResult(payload, {
-      correct: true,
-      message: 'Teacher skip used for testing. This chapter was marked complete and the next checkpoint has been unlocked.'
-    });
   }
 
   function setSaveStatus(text, kind) {

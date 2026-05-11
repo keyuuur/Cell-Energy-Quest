@@ -30,9 +30,11 @@ This repo is structured for a normal Apps Script or `clasp` workflow.
 
 Expected backend behavior:
 
-- Creates or uses a spreadsheet for `StudentProgress`, `AttemptLog`, and `Config`
+- Requires the `CELL_ENERGY_QUEST_SPREADSHEET_ID` Script Property and uses that spreadsheet for `StudentProgress`, `AttemptLog`, and `Config`
+- Uses the signed-in Google email as the durable student key
+- Server-grades submitted choices before saving scores
 - Saves best and latest chapter scores
 - Unlocks the next chapter only when a student earns `5/10` or higher
 - Replays only replace saved chapter scores when the new score is higher
 
-If you deploy as a standalone web app, the script will create a spreadsheet automatically the first time it runs unless `CELL_ENERGY_QUEST_SPREADSHEET_ID` is already set in Script Properties.
+The web app is configured for domain-authenticated access. It intentionally fails closed if `CELL_ENERGY_QUEST_SPREADSHEET_ID` is missing instead of creating a spreadsheet silently.
